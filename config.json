@@ -1,0 +1,37 @@
+{
+  "tournaments": [
+    30913,
+    32313,
+    53672,
+    23979,
+    48741,
+    48423
+  ],
+  "focus_bookmaker": "1xbet",
+  "sharp_bookmaker": "pinnacle",
+  "compare_bookmakers": [
+    "bet365",
+    "sbobet",
+    "singbet",
+    "betfair-ex"
+  ],
+  "markets": [
+    "totals",
+    "1x2",
+    "spreads"
+  ],
+  "snapshots_minutes": [
+    60,
+    20
+  ],
+  "schedule_hours_ahead": 36,
+  "schedule_refresh_hours": 24.0,
+  "value_threshold_pct": 5.0,
+  "low_threshold_pct": 15.0,
+  "move_threshold_pct": 8.0,
+  "max_alert_odds": 10.0,
+  "budget_reserve": 10.0,
+  "desktop_notify": true,
+  "demo_poll_seconds": 8,
+  "port": 8765
+}

@@ -1,0 +1,20 @@
+{
+  "leagues": [
+    "soccer_france_ligue_two",
+    "soccer_germany_liga3",
+    "soccer_sweden_superettan"
+  ],
+  "markets": [
+    "totals"
+  ],
+  "regions": "eu",
+  "bookmakers": [],
+  "focus_bookmaker": "onexbet",
+  "window_minutes": 60,
+  "poll_minutes": 5,
+  "schedule_refresh_minutes": 30,
+  "alert_threshold_pct": 5,
+  "desktop_notify": true,
+  "demo_poll_seconds": 8,
+  "port": 8765
+}

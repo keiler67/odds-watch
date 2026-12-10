@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>odds-watch · écarts 1xBet</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>⚽ odds-watch</h1>
+  <div id="status" class="status"></div>
+  <div class="actions">
+    <button id="btn-snapall" title="Relève tout de suite tous les matchs suivis à venir (coût affiché avant)">⚡ Relever tout</button>
+    <button id="btn-refresh" title="Recharge le calendrier des matchs avec cotes 1xBet (1 requête OddsPapi)">↻ Calendrier</button>
+    <button id="btn-settings">⚙ Réglages</button>
+  </div>
+</header>
+
+<section id="settings" hidden>
+  <div class="row">
+    <span>Marchés :</span>
+    <label><input type="checkbox" name="mk" value="totals"> Over/Under</label>
+    <label><input type="checkbox" name="mk" value="1x2"> 1X2</label>
+    <label><input type="checkbox" name="mk" value="spreads"> Handicap asiatique</label>
+    <span class="muted">(tous dans la même requête : pas de surcoût)</span>
+  </div>
+  <div class="row">
+    <label>Relevés à H-… (min) <input id="snaps" type="text" placeholder="60, 20" style="width:90px"></label>
+    <label>Value dès (%) <input id="vt" type="number" min="0.5" step="0.5"></label>
+    <label>Anomalie basse dès (%) <input id="lt" type="number" min="1" step="1"></label>
+    <label>Mouvement 1xBet dès (%) <input id="mt" type="number" min="1" step="1"></label>
+    <label>Cote max. alertée <input id="mx" type="number" min="1.1" step="0.5"></label>
+  </div>
+  <div class="row">
+    <label>Calendrier rechargé toutes les (h) <input id="sched" type="number" min="6" step="6"></label>
+    <label>Réserve de quota (requêtes) <input id="reserve" type="number" min="0" step="5"></label>
+  </div>
+  <div id="budget" class="muted"></div>
+  <div class="row" style="margin-top:10px">
+    <span>Championnats suivis (<span id="lg-count">0</span>) :</span>
+    <input id="lg-filter" type="search" placeholder="Filtrer… (ex. women, israel, liga)">
+    <select id="lg-region"><option value="">Toutes régions</option><option value="europe">Europe (UEFA)</option>
+      <option value="intl">International</option><option value="other">Hors Europe</option></select>
+    <label><input id="lg-women" type="checkbox"> féminins seulement</label>
+    <label><input id="lg-only" type="checkbox"> seulement ceux avec des matchs 1xBet sous 48 h</label>
+    <button id="lg-all" title="Coche tous les championnats affichés par les filtres">✓ Cocher les affichés</button>
+    <button id="lg-none" title="Décoche tous les championnats">✗ Tout décocher</button>
+    <button id="btn-tour" title="Recharge la liste des championnats (1 requête OddsPapi)">↻ Liste (1 req.)</button>
+  </div>
+  <div id="leagues" class="leagues"></div>
+  <button id="btn-save">Enregistrer</button>
+</section>
+
+<div id="banner" class="banner" hidden></div>
+
+<main>
+  <div>
+    <h2>Matchs suivis <span id="sub" class="muted"></span></h2>
+    <div id="board"></div>
+  </div>
+  <aside>
+    <h2>Alertes <span id="alert-count" class="pill">0</span></h2>
+    <div class="filters">
+      <label><input type="checkbox" name="af" value="value" checked> value</label>
+      <label><input type="checkbox" name="af" value="low" checked> anomalie</label>
+      <label><input type="checkbox" name="af" value="move"> mouvement</label>
+      <label><input type="checkbox" name="af" value="line"> ligne</label>
+    </div>
+    <ul id="alerts"></ul>
+  </aside>
+</main>
+
+<div id="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>

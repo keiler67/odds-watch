@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>odds-watch · cotes football</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>⚽ odds-watch</h1>
+  <div id="status" class="status"></div>
+  <div class="actions">
+    <button id="btn-refresh" title="Recharge le calendrier (gratuit) et relève tout de suite les cotes des championnats ayant un match dans la fenêtre">↻ Rafraîchir</button>
+    <button id="btn-settings">⚙ Réglages</button>
+  </div>
+</header>
+
+<section id="settings" hidden>
+  <div class="row">
+    <span>Marchés :</span>
+    <label><input type="checkbox" name="mk" value="totals"> Over/Under</label>
+    <label><input type="checkbox" name="mk" value="h2h"> 1X2</label>
+    <label><input type="checkbox" name="mk" value="spreads"> Handicap</label>
+  </div>
+  <div class="row">
+    <label>Fenêtre avant coup d'envoi (min) <input id="window" type="number" min="5" step="5"></label>
+    <label>Relevé toutes les (min) <input id="poll" type="number" min="1" step="1"></label>
+    <label>Seuil d'alerte (%) <input id="threshold" type="number" min="0.1" step="0.5"></label>
+  </div>
+  <div id="budget" class="muted"></div>
+  <div class="row" style="margin-top:10px">
+    <span>Championnats suivis (<span id="lg-count">0</span>) :</span>
+    <input id="lg-filter" type="search" placeholder="Filtrer… (ex. sweden, liga, serie b)">
+  </div>
+  <div id="leagues" class="leagues"></div>
+  <button id="btn-save">Enregistrer</button>
+</section>
+
+<div id="banner" class="banner" hidden></div>
+
+<main>
+  <div>
+    <h2>Dans la fenêtre <span id="win-label" class="muted"></span></h2>
+    <div id="board"></div>
+    <h2 style="margin-top:20px">Plus tard (24 h) <span class="muted">· calendrier seul, cotes relevées à l'entrée dans la fenêtre</span></h2>
+    <div id="later"></div>
+  </div>
+  <aside>
+    <h2>Alertes 1xBet <span id="alert-count" class="pill">0</span></h2>
+    <ul id="alerts"></ul>
+  </aside>
+</main>
+
+<div id="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>
