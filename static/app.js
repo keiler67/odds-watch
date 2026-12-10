@@ -71,7 +71,11 @@ async function gh(path, opts = {}) {
     headers: { Authorization: `Bearer ${ghToken()}`, Accept: "application/vnd.github+json",
       ...(opts.body ? { "Content-Type": "application/json" } : {}) },
   });
-  if (r.status === 401) localStorage.removeItem("gh_token");
+  if (r.status === 401 || r.status === 403) {
+    localStorage.removeItem("gh_token");  // jeton refusé : il sera redemandé au prochain clic
+    throw new Error(`GitHub ${r.status} : jeton refusé. Il faut un jeton limité au dépôt odds-watch avec les droits ` +
+      `Contents ET Actions en lecture/écriture. Corrige-le sur GitHub puis recolle-le au prochain clic.`);
+  }
   if (!r.ok) throw new Error(`GitHub ${r.status} : ${(await r.text()).slice(0, 160)}`);
   return r.status === 204 ? {} : r.json();
 }
