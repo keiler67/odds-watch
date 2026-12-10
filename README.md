@@ -72,3 +72,14 @@ secret-tool store --label='OddsPapi' service oddspapi
 
 Catalogues OddsPapi en cache dans `data/` (`oddspapi_markets.json`, `oddspapi_bookmakers.json`, `oddspapi_tournaments.json`) ; base SQLite `data/oddspapi.db`.
 L'ancienne version (The Odds API) est conservée dans `legacy/`.
+
+## Version hébergée (GitHub Pages)
+
+La même app tourne sans PC allumé : https://keiler67.github.io/odds-watch/
+
+- **GitHub Actions** (`.github/workflows/watch.yml`) fait un passage toutes les 15 min : `python3 server.py --once page/data --data state-repo/state`. Le calendrier, les relevés dus, les alertes et la régénération de la page reprennent la logique et le budget de la version locale. La base SQLite est gardée sur la branche `state`.
+- **Secrets du dépôt** : `ODDSPAPI_KEY` (clé OddsPapi) et `NTFY_TOPIC` (canal ntfy des alertes).
+- **Alertes sur le téléphone** : appli **ntfy**, abonnement au canal `NTFY_TOPIC`. Seules les alertes value et anomalie sont envoyées.
+- **Boutons de la page** (⟳, ⚡ Relever tout, ↻ Calendrier, Enregistrer les réglages) : ils passent par l'API GitHub avec un **jeton fine-grained** limité au dépôt odds-watch (droits *Contents* et *Actions* en lecture/écriture). Le jeton est demandé au premier clic et reste dans le navigateur. Les réglages sont écrits dans `config.json` sur `main`. Le résultat apparaît sur la page en 1 à 2 min.
+- GitHub ne lance pas toujours les tâches planifiées à l'heure : un relevé « H-20 » peut partir quelques minutes plus tard.
+- **Ne pas faire tourner la version locale en même temps** : les deux consommeraient le même quota OddsPapi.

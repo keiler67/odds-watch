@@ -15,9 +15,77 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const nowS = () => Date.now() / 1000;
 const f2 = (v) => v == null ? "—" : Number(v).toFixed(2);
 
+// Deux modes : serveur local (server.py) ou page GitHub Pages (fichiers JSON régénérés par GitHub Actions).
+const STATIC = !["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+const GH = { owner: location.hostname.split(".")[0], repo: location.pathname.split("/").filter(Boolean)[0] || "odds-watch" };
+const LATER = STATIC ? " Résultat sur la page dans 1 à 2 min (GitHub Actions)." : "";
+
 async function api(path, body) {
+  if (STATIC) return staticApi(path, body);
   const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
   return r.json();
+}
+
+async function staticApi(path, body) {
+  const u = new URL(path, location.href);
+  const get = async (f) => {
+    const r = await fetch(`${f}?t=${Date.now()}`);
+    if (!r.ok) throw new Error(`${f} : HTTP ${r.status}`);
+    return r.json();
+  };
+  try {
+    if (!body) {
+      if (u.pathname.endsWith("/api/state")) return await get("data/state.json");
+      if (u.pathname.endsWith("/api/tournaments")) return await get("data/tournaments.json");
+      if (u.pathname.endsWith("/api/snapall")) return state.plan || { matches: 0 };
+      if (u.pathname.endsWith("/api/detail")) {
+        try { return await get(`data/detail/${u.searchParams.get("fixture")}.json`); } catch { return { lines: [], snaps: [], books: [] }; }
+      }
+    }
+    if (u.pathname.endsWith("/api/config")) return await saveConfigGitHub(body);
+    const act = { snap: "snap", snapall: "snapall", refresh: "refresh", "tournaments/refresh": "tournaments" }[u.pathname.split("/api/")[1]];
+    if (act) {
+      await dispatch(act, (body && body.fixture) || "");
+      return act === "tournaments" ? { error: "Liste en cours de rechargement sur GitHub : rouvre les réglages dans 2 min." } : { ok: true };
+    }
+    return { error: "Action indisponible sur la page GitHub." };
+  } catch (e) {
+    return { error: String(e.message || e) };
+  }
+}
+
+// Actions depuis la page : API GitHub avec un jeton personnel, gardé dans ce navigateur seulement.
+function ghToken() {
+  let t = localStorage.getItem("gh_token");
+  if (!t) {
+    t = prompt("Jeton GitHub pour le dépôt odds-watch (fine-grained, droits Contents et Actions en écriture).\n" +
+      "Il reste enregistré dans ce navigateur uniquement.");
+    if (t && t.trim()) localStorage.setItem("gh_token", t.trim());
+  }
+  if (!t || !t.trim()) throw new Error("Action annulée : jeton GitHub requis.");
+  return t.trim();
+}
+async function gh(path, opts = {}) {
+  const r = await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}${path}`, {
+    ...opts,
+    headers: { Authorization: `Bearer ${ghToken()}`, Accept: "application/vnd.github+json",
+      ...(opts.body ? { "Content-Type": "application/json" } : {}) },
+  });
+  if (r.status === 401) localStorage.removeItem("gh_token");
+  if (!r.ok) throw new Error(`GitHub ${r.status} : ${(await r.text()).slice(0, 160)}`);
+  return r.status === 204 ? {} : r.json();
+}
+const dispatch = (action, fixture) => gh("/actions/workflows/watch.yml/dispatches",
+  { method: "POST", body: JSON.stringify({ ref: "main", inputs: { action, fixture } }) });
+async function saveConfigGitHub(body) {
+  const f = await gh("/contents/config.json?ref=main");
+  const bytes = Uint8Array.from(atob(f.content.replace(/\s/g, "")), (c) => c.charCodeAt(0));
+  const next = JSON.stringify({ ...JSON.parse(new TextDecoder().decode(bytes)), ...body }, null, 2) + "\n";
+  const b64 = btoa(Array.from(new TextEncoder().encode(next), (b) => String.fromCharCode(b)).join(""));
+  await gh("/contents/config.json", { method: "PUT",
+    body: JSON.stringify({ message: "Réglages modifiés depuis la page", content: b64, sha: f.sha, branch: "main" }) });
+  await dispatch("auto", "");  // régénère la page avec les nouveaux réglages
+  return { ok: true };
 }
 
 async function load() {
@@ -32,6 +100,7 @@ function renderStatus(s) {
   p.push(`<span><i class="dot ${s.polling ? "busy" : ""}"></i>${s.demo ? "<b>Mode démo</b>" : "OddsPapi"}</span>`);
   if (s.limit != null) p.push(`<span title="Quota mensuel, remis à zéro le 1er (UTC)">Requêtes : <b>${s.used}/${s.limit}</b> ce mois</span>`);
   if (s.allow != null) p.push(`<span title="Budget du jour = quota restant (moins la réserve) / jours restants">Aujourd'hui : <b>${s.today}/${s.allow}</b></span>`);
+  if (STATIC && state && state.now) p.push(`<span title="La page est régénérée par GitHub Actions environ toutes les 15 min">Page : <b>${dayhm(state.now)}</b></span>`);
   p.push(`<span>Calendrier : <b>${s.last_sched ? dayhm(s.last_sched) : "—"}</b></span>`);
   p.push(`<span>Prochain relevé : <b>${s.next_poll ? dayhm(s.next_poll) : s.demo ? "toutes les 8 s" : "aucun prévu"}</b></span>`);
   if (s.warn) p.push(`<span class="warn">⚠ ${esc(s.warn)}</span>`);
@@ -171,7 +240,7 @@ $("#board").addEventListener("click", async (ev) => {
     ev.stopPropagation();
     b.disabled = true;
     const r = await api("/api/snap", { fixture: b.dataset.snap });
-    toast(r.ok ? "Relevé demandé (1 requête)." : r.error || "Relevé impossible.");
+    toast(r.ok ? "Relevé demandé (1 requête)." + LATER : esc(r.error || "Relevé impossible."));
     return;
   }
   const tr = ev.target.closest("tr.ev");
@@ -183,14 +252,17 @@ $("#board").addEventListener("click", async (ev) => {
 document.querySelectorAll("input[name=af]").forEach((i) => i.addEventListener("change", renderAlerts));
 $("#btn-snapall").onclick = async () => {
   const p = await api("/api/snapall");
-  if (p.error) return toast(p.error);
+  if (p.error) return toast(esc(p.error));
   if (!p.matches) return toast("Aucun match à venir dans les championnats suivis.");
   const how = p.mode === "tournaments" ? `regroupés par championnat (${p.leagues} championnat(s))` : "un par match";
   if (!confirm(`Relever maintenant ${p.matches} match(s), ${how} : ${p.cost} requête(s) OddsPapi. Continuer ?`)) return;
-  await api("/api/snapall", {});
-  toast(`Relevé lancé : ${p.matches} match(s), ${p.cost} requête(s).`);
+  const r = await api("/api/snapall", {});
+  toast(r.error ? esc(r.error) : `Relevé lancé : ${p.matches} match(s), ${p.cost} requête(s).${LATER}`);
 };
-$("#btn-refresh").onclick = () => { api("/api/refresh", {}); toast("Calendrier en cours de rechargement (1 requête)."); };
+$("#btn-refresh").onclick = async () => {
+  const r = await api("/api/refresh", {});
+  toast(r.error ? esc(r.error) : "Calendrier en cours de rechargement (1 requête)." + LATER);
+};
 $("#btn-settings").onclick = async () => {
   const s = $("#settings");
   s.hidden = !s.hidden;
@@ -281,9 +353,10 @@ $("#btn-save").onclick = async () => {
     budget_reserve: Number($("#reserve").value),
   };
   if (tourList) body.tournaments = [...document.querySelectorAll("#leagues input:checked")].map((i) => Number(i.value));
-  await api("/api/config", body);
+  const r = await api("/api/config", body);
+  if (r.error) return toast(esc(r.error));
   $("#settings").hidden = true;
-  toast("Réglages enregistrés.");
+  toast("Réglages enregistrés." + LATER);
   load();
 };
 
@@ -305,4 +378,7 @@ if ("Notification" in window && Notification.permission === "default")
   document.addEventListener("click", () => Notification.requestPermission(), { once: true });
 
 setInterval(() => state && renderBoard(), 30000);  // comptes à rebours
-load().then(connect);
+if (STATIC) {
+  load();
+  setInterval(load, 60000);  // la page JSON change environ toutes les 15 min
+} else load().then(connect);

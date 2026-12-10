@@ -255,6 +255,23 @@ class OddsPapi:
                 for e in items if e and e.get("fixtureId")]
 
 
+def ntfy(a):
+    """Notification téléphone via ntfy.sh si $NTFY_TOPIC est défini (secret GitHub en mode hébergé)."""
+    topic = os.environ.get("NTFY_TOPIC", "").strip()
+    if not topic:
+        return
+    url = os.environ.get("NTFY_SERVER", "https://ntfy.sh").rstrip("/") + "/" + topic
+    head = {"Title": a["title"].encode("utf-8"), "Tags": "moneybag" if a["kind"] == "value" else "warning",
+            "Priority": "high" if a["kind"] == "value" else "default"}
+    site = os.environ.get("SITE_URL")
+    if site:
+        head["Click"] = site
+    try:
+        urllib.request.urlopen(urllib.request.Request(url, data=a["text"].encode("utf-8"), headers=head), timeout=15)
+    except (urllib.error.URLError, OSError):
+        pass
+
+
 # --------------------------------------------------------------------------- source démo
 class DemoSource:
     LEAGUES = [(48741, "Turkiye", "Super Lig, Women", [("Fenerbahçe W", "Galatasaray W", 6), ("Beşiktaş W", "Trabzonspor W", 40)]),
@@ -759,6 +776,8 @@ class Watcher:
         if ids:
             for a in self.alerts(ids):
                 self.broadcast("alert", a)
+                if a["kind"] in ("value", "low") and not self.demo:
+                    ntfy(a)
                 if self.cfg.get("desktop_notify") and not self.demo and a["kind"] in ("value", "low"):
                     try:
                         subprocess.Popen(["notify-send", "-a", "odds-watch", a["title"], a["text"]],
@@ -836,6 +855,41 @@ class Watcher:
         lines.sort(key=lambda ln: (order[ln["mk"]], ln["line"] if ln["line"] is not None else 0, ln["oc"]))
         books = sorted(self.titles.get(bk, bk) for bk in (s[0] if s else {}) if bk != CONSENSUS)
         return {"lines": lines, "snaps": times.get(fid, []), "books": books}
+
+    def prune(self, days=3):
+        """Mode hébergé : oublie les cotes des matchs finis depuis plus de `days` jours (base légère)."""
+        old = int(time.time()) - days * 86400
+        with self.lock:
+            ids = "SELECT id FROM fixtures WHERE start<?"
+            for t in ("quotes", "snaps"):
+                self.db.execute(f"DELETE FROM {t} WHERE fixture_id IN ({ids})", (old,))
+            self.db.execute("DELETE FROM alerts WHERE ts<?", (old - 7 * 86400,))
+            self.db.execute("DELETE FROM fixtures WHERE start<?", (old,))
+            self.db.execute("DELETE FROM requests WHERE ts<?", (old - 40 * 86400,))
+            self.db.commit()
+            self.db.execute("VACUUM")
+
+    def export(self, out):
+        """Écrit la page statique (GitHub Pages) : state.json, detail/<id>.json, tournaments.json."""
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "detail").mkdir(exist_ok=True)
+        st = self.state()
+        st["static"] = True
+        st["plan"] = self.force_plan(time.time())
+        dump = lambda f, o: f.write_text(json.dumps(o, ensure_ascii=False), encoding="utf-8")  # noqa: E731
+        dump(out / "state.json", st)
+        keep = set()
+        for f in st["fixtures"]:
+            if f["snaps"] and re.fullmatch(r"[\w-]+", f["id"]):
+                dump(out / "detail" / f"{f['id']}.json", self.detail(f["id"]))
+                keep.add(f"{f['id']}.json")
+        for f in (out / "detail").glob("*.json"):
+            if f.name not in keep:
+                f.unlink()
+        try:
+            dump(out / "tournaments.json", self.tournaments())
+        except Exception as e:  # noqa: BLE001
+            dump(out / "tournaments.json", {"error": str(e)})
 
     def tournaments(self, refresh=False):
         ts = self.source.tournaments(refresh)
@@ -993,7 +1047,15 @@ def main():
     ap = argparse.ArgumentParser(description="Écarts de cotes 1xBet vs marché, football")
     ap.add_argument("--demo", action="store_true", help="données simulées (sans clé API)")
     ap.add_argument("--port", type=int, help="port HTTP (défaut : config.json)")
+    ap.add_argument("--once", metavar="DIR", type=Path,
+                    help="mode hébergé (GitHub Actions) : un seul passage puis export de la page dans DIR")
+    ap.add_argument("--data", metavar="DIR", type=Path, help="dossier de la base et des catalogues (défaut : data/)")
+    ap.add_argument("--action", choices=["auto", "refresh", "snapall", "snap", "tournaments"], default="auto",
+                    help="avec --once : action demandée depuis la page")
+    ap.add_argument("--fixture", help="avec --action snap : id du match")
     args = ap.parse_args()
+    if args.data:
+        globals()["DATA"] = args.data.resolve()
     cfg = load_config()
     if args.demo:
         source, db = DemoSource(), DATA / "demo.db"
@@ -1007,7 +1069,11 @@ def main():
                              "  secret-tool store --label='OddsPapi' service oddspapi\n"
                              "ou exporte ODDSPAPI_KEY. Pour tester sans clé : python3 server.py --demo")
         source, db = OddsPapi(key), DATA / "oddspapi.db"
+        if args.once:
+            cfg["desktop_notify"] = False
     w = Watcher(cfg, source, db, args.demo)
+    if args.once:
+        return run_once(w, args)
     threading.Thread(target=w.run, daemon=True).start()
     port = args.port or cfg.get("port", 8765)
     srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(w))
@@ -1017,6 +1083,34 @@ def main():
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+
+
+def run_once(w, args):
+    """Un passage (GitHub Actions) : action éventuelle, calendrier et relevés dus, alertes, export statique."""
+    now = time.time()
+    if args.action == "refresh":
+        w.want_sched = True
+    elif args.action == "snapall":
+        w.force_all = True
+    elif args.action == "snap" and args.fixture:
+        with w.lock:
+            row = w.db.execute("SELECT start FROM fixtures WHERE id=?", (args.fixture,)).fetchone()
+        if row and row[0] and row[0] > now:  # pas de direct avec l'offre gratuite
+            w.manual.add(args.fixture)
+    try:
+        if args.action == "tournaments":
+            w.source.tournaments(refresh=True)
+        w.cycle()
+    except Exception as e:  # noqa: BLE001
+        w.status["error"] = str(e)
+        print("erreur :", e)
+    w.status["polling"] = False
+    w.budget()
+    w.prune()
+    w.export(args.once)
+    s = w.status
+    print(f"requêtes {s['used']}/{s['limit']} · aujourd'hui {s['today']}/{s['allow']} · prochain relevé "
+          f"{iso(s['next_poll']) if s['next_poll'] else '—'}")
 
 
 if __name__ == "__main__":
