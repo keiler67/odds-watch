@@ -225,15 +225,18 @@ async function drawDetail(id) {
 
 function renderAlerts() {
   const kinds = new Set([...document.querySelectorAll("input[name=af]:checked")].map((i) => i.value));
-  const list = state.alerts.filter((a) => kinds.has(a.kind));
+  const shown = new Set(state.fixtures.map((f) => f.id)), old = $("#af-old").checked;
+  const list = state.alerts.filter((a) => kinds.has(a.kind) && (old || shown.has(a.fixture_id)));
+  const hidden = state.alerts.filter((a) => kinds.has(a.kind) && !shown.has(a.fixture_id)).length;
   $("#alert-count").textContent = list.length;
   $("#alerts").innerHTML = list.length ? list.map((a) => alertItem(a)).join("")
-    : `<li class="muted">Aucune alerte. Value dès +${state.config.value_threshold_pct} %, anomalie dès −${state.config.low_threshold_pct} %.</li>`;
+    : `<li class="muted">Aucune alerte sur les matchs du tableau. Value dès +${state.config.value_threshold_pct} %, ` +
+      `anomalie dès −${state.config.low_threshold_pct} %.${!old && hidden ? ` (${hidden} sur d'anciens matchs : case « anciens matchs ».)` : ""}</li>`;
 }
 function alertItem(a, fresh) {
   const cls = { value: "val", low: "low", move: a.pct > 0 ? "pos" : "neg", line: "line" }[a.kind];
   return `<li class="${fresh ? "fresh" : ""}"><b class="atitle ${cls}">${esc(a.title)}</b><br>${esc(a.text)}
-    <div class="muted" style="font-size:11px">${hhmm(a.ts)}${a.start ? " · coup d'envoi " + dayhm(a.start) : ""}</div></li>`;
+    <div class="muted" style="font-size:11px">${dayhm(a.ts)}${a.start ? " · coup d'envoi " + dayhm(a.start) : ""}</div></li>`;
 }
 
 function toast(html) {
@@ -262,7 +265,7 @@ $("#board").addEventListener("click", async (ev) => {
   open.has(id) ? open.delete(id) : open.add(id);
   renderBoard();
 });
-document.querySelectorAll("input[name=af]").forEach((i) => i.addEventListener("change", renderAlerts));
+document.querySelectorAll("input[name=af], #af-old").forEach((i) => i.addEventListener("change", renderAlerts));
 $("#btn-snapall").onclick = async () => {
   const p = await api("/api/snapall");
   if (p.error) return toast(esc(p.error));
