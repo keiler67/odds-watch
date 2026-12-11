@@ -68,6 +68,7 @@ function ghToken() {
 async function gh(path, opts = {}) {
   const r = await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}${path}`, {
     ...opts,
+    cache: "no-store",  // sinon le navigateur ressert une ancienne version de config.json (erreur 409 à l'écriture)
     headers: { Authorization: `Bearer ${ghToken()}`, Accept: "application/vnd.github+json",
       ...(opts.body ? { "Content-Type": "application/json" } : {}) },
   });
@@ -81,15 +82,23 @@ async function gh(path, opts = {}) {
 }
 const dispatch = (action, fixture) => gh("/actions/workflows/watch.yml/dispatches",
   { method: "POST", body: JSON.stringify({ ref: "main", inputs: { action, fixture } }) });
-async function saveConfigGitHub(body) {
-  const f = await gh("/contents/config.json?ref=main");
+async function saveConfigGitHub(body, retry = true) {
+  try {
+    await writeConfig(body);
+  } catch (e) {
+    if (!retry || !String(e.message).startsWith("GitHub 409")) throw e;
+    await writeConfig(body);  // config.json modifié entre-temps : on relit et on réécrit une fois
+  }
+  await dispatch("auto", "");  // régénère la page avec les nouveaux réglages
+  return { ok: true };
+}
+async function writeConfig(body) {
+  const f = await gh(`/contents/config.json?ref=main&t=${Date.now()}`);
   const bytes = Uint8Array.from(atob(f.content.replace(/\s/g, "")), (c) => c.charCodeAt(0));
   const next = JSON.stringify({ ...JSON.parse(new TextDecoder().decode(bytes)), ...body }, null, 2) + "\n";
   const b64 = btoa(Array.from(new TextEncoder().encode(next), (b) => String.fromCharCode(b)).join(""));
   await gh("/contents/config.json", { method: "PUT",
     body: JSON.stringify({ message: "Réglages modifiés depuis la page", content: b64, sha: f.sha, branch: "main" }) });
-  await dispatch("auto", "");  // régénère la page avec les nouveaux réglages
-  return { ok: true };
 }
 
 async function load() {
