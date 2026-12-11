@@ -45,7 +45,7 @@ secret-tool store --label='OddsPapi' service oddspapi
   - **anomalie** : 1xBet très en dessous (−15 %) : souvent le signe d'une info connue du marché ;
   - **mouvement** de 1xBet entre deux relevés et **changement de ligne** (masqués par défaut).
   Les alertes value/anomalie déclenchent aussi un toast, une notification navigateur et une notification bureau.
-- **⚙ Réglages** : marchés, horaires des relevés, seuils, championnats (liste de 2000 championnats avec filtres texte, région (Europe = membres UEFA, Israël et Turquie compris) et « féminins seulement », bouton « Cocher les affichés » ; le nombre en pastille = matchs 1xBet dans les 48 h), estimation du coût.
+- **⚙ Réglages** : marchés, horaires des relevés, seuils, championnats (liste de 2000 championnats avec filtres texte, région (Europe = membres UEFA, Israël et Turquie compris) et « féminins seulement », bouton « Cocher les affichés » ; le nombre en pastille = matchs avec cotes 1xBet dans le calendrier, soit les 36 h à venir (`schedule_hours_ahead`)), estimation du coût.
 
 ## Limites
 

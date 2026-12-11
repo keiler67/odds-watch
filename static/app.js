@@ -159,7 +159,7 @@ function renderBoard() {
   const banner = $("#banner");
   if (!c.tournaments.length) {
     banner.hidden = false;
-    banner.innerHTML = "Aucun championnat suivi : choisis-en dans ⚙ Réglages (la liste indique ceux qui ont des matchs 1xBet dans les 48 h).";
+    banner.innerHTML = `Aucun championnat suivi : choisis-en dans ⚙ Réglages (la liste indique ceux qui ont des matchs 1xBet dans les ${c.schedule_hours_ahead} h).`;
   } else banner.hidden = true;
   const evs = state.fixtures;
   if (!evs.length) {
@@ -295,6 +295,7 @@ async function fillSettings() {
   $("#mx").value = c.max_alert_odds;
   $("#sched").value = c.schedule_refresh_hours;
   $("#reserve").value = c.budget_reserve;
+  $("#lg-h").textContent = c.schedule_hours_ahead;
   if (!tourList) await loadTours("/api/tournaments");
   updateBudget();
 }
@@ -347,7 +348,7 @@ function parseSnaps() {
 function updateBudget() {
   const checked = [...document.querySelectorAll("#leagues input:checked")];
   $("#lg-count").textContent = checked.length;
-  const perDay = checked.reduce((s, i) => s + Number(i.parentElement.dataset.up || 0), 0) / 2;  // matchs sur 48 h
+  const perDay = checked.reduce((s, i) => s + Number(i.parentElement.dataset.up || 0), 0) / (state.config.schedule_hours_ahead / 24);  // matchs du calendrier → par jour
   const n = parseSnaps().length || 1;
   const sched = 24 / Math.max(6, Number($("#sched").value) || 24);
   const st = state.status;

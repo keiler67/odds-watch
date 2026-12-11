@@ -896,7 +896,7 @@ class Watcher:
         now = int(time.time())
         with self.lock:
             counts = dict(self.db.execute("SELECT tournament_id, COUNT(*) FROM fixtures WHERE start>? AND start<=? "
-                                          "GROUP BY tournament_id", (now, now + 48 * 3600)).fetchall())
+                                          "GROUP BY tournament_id", (now, now + self.hours_ahead())).fetchall())
         fol = set(self.followed())
         return [classify(dict(t, upcoming=counts.get(t["id"], 0), followed=t["id"] in fol)) for t in ts]
 
