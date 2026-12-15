@@ -73,6 +73,16 @@ secret-tool store --label='OddsPapi' service oddspapi
 Catalogues OddsPapi en cache dans `data/` (`oddspapi_markets.json`, `oddspapi_bookmakers.json`, `oddspapi_tournaments.json`) ; base SQLite `data/oddspapi.db`.
 L'ancienne version (The Odds API) est conservée dans `legacy/`.
 
+## Source Oddsmath (gratuite, sans quota)
+
+`oddsmath.py` lit les données publiques d'Oddsmath (les mêmes fichiers JSON que son site), tous championnats de foot confondus :
+
+1. listes « dropping odds » de 1xBet et de 6 bookmakers de référence (SBOBET, BetInAsia, Marathonbet, Betway, Dafabet, Bwin) → matchs dont le coup d'envoi est dans les 6 prochaines heures et qui ont bougé d'au moins 3 % ;
+2. pour chacun, cotes actuelles et historique de tous les bookmakers (1 appel par match, 60 au plus par passage) ;
+3. par issue 1X2 : drop 1xBet depuis l'ouverture vs drop médian des autres (famille 1xBet exclue, clones fusionnés), et cote 1xBet vs cote juste du consensus des autres (edge).
+
+Alertes : **value** (edge ≥ 5 %, au moins 3 bookmakers de référence, cote ≤ 10) → notification ntfy ; **1xBet chute seul** → affichée sur la page seulement. Pinnacle n'est pas disponible gratuitement chez Oddsmath : la référence est le consensus des autres. Réglages `om_*` dans `config.json` (voir `DEFAULTS` dans `oddsmath.py`). En hébergé, l'étape tourne après OddsPapi à chaque passage ; l'état (alertes déjà envoyées) est dans `state/oddsmath.json`. Usage discret d'un site dont les conditions interdisent la collecte automatisée : peut casser ou être bloqué sans préavis.
+
 ## Version hébergée (GitHub Pages)
 
 La même app tourne sans PC allumé : https://keiler67.github.io/odds-watch/

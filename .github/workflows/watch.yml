@@ -1,4 +1,5 @@
-# odds-watch hébergé : un passage toutes les 15 min (calendrier, relevés dus, alertes ntfy),
+# odds-watch hébergé : un passage toutes les 15 min (OddsPapi : calendrier, relevés dus ; Oddsmath :
+# drops 1xBet vs autres ; alertes ntfy),
 # puis publication de la page sur GitHub Pages. La base SQLite et les catalogues OddsPapi
 # sont conservés sur la branche « state » (un seul commit, réécrit à chaque passage).
 name: watch
@@ -55,6 +56,13 @@ jobs:
           mkdir -p page
           cp static/* page/
           python3 server.py --once page/data --data state-repo/state --action "$ACTION" --fixture "$FIXTURE"
+
+      - name: Passage Oddsmath (gratuit, drops 1xBet vs autres)
+        continue-on-error: true
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: python3 oddsmath.py --out page/data --state state-repo/state
 
       - name: Sauve la base (branche state)
         run: |

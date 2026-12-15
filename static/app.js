@@ -394,7 +394,60 @@ function connect() {
 if ("Notification" in window && Notification.permission === "default")
   document.addEventListener("click", () => Notification.requestPermission(), { once: true });
 
-setInterval(() => state && renderBoard(), 30000);  // comptes à rebours
+// ---- Oddsmath (gratuit) : drops 1xBet vs autres, matchs < N h — data/oddsmath.json écrit par oddsmath.py
+let om = null;
+async function loadOM() {
+  try {
+    const r = await fetch((STATIC ? "data/oddsmath.json" : "/data/oddsmath.json") + "?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    om = await r.json();
+  } catch { return; }
+  $("#om").hidden = false;
+  renderOM();
+}
+const pct = (v) => v == null ? "—" : `${v > 0 ? "+" : ""}${Number(v).toFixed(1)} %`;
+function omSignal(o, p) {
+  if (o.edge >= p.om_value_pct) return "val";
+  if (Math.abs(o.gap) >= p.om_gap_pct) return "gap";
+  return "";
+}
+function omCell(o, p) {
+  if (!o) return `<td class="muted">—</td>`;
+  const s = omSignal(o, p);
+  const tip = `1xBet ${f2(o.x_open)} → ${f2(o.x_now)} (${pct(o.x_drop)}) · autres (médiane) ${pct(o.ref_drop)} · ` +
+    `écart ${pct(o.gap)} · cote juste des autres ${f2(o.fair)} · meilleure autre ${f2(o.ref_best)}`;
+  return `<td title="${esc(tip)}"><span class="odd">${f2(o.x_now)}</span>` +
+    `<span class="edge ${s === "val" ? "val" : o.edge > 0 ? "pos" : "neg"}">${pct(o.edge)}</span>` +
+    `<span class="om-drop ${s === "gap" ? "gap" : ""}">1xB ${pct(o.x_drop)} · autres ${pct(o.ref_drop)}</span></td>`;
+}
+function renderOM() {
+  if (!om) return;
+  const p = om.params, all = $("#om-all").checked;
+  const rows = om.matches.filter((m) => m.time > nowS() - 900 &&
+    (all || Object.values(m.out).some((o) => omSignal(o, p) && o.x_now <= p.om_max_odds && m.n >= p.om_min_books)));
+  $("#om-sub").textContent = `· matchs sous ${om.hours_ahead} h · ${om.analysed} analysés sur ${om.candidates} candidats · ` +
+    `mis à jour ${dayhm(om.generatedAt)}${om.errors.length ? " · ⚠ " + om.errors.length + " erreur(s)" : ""}`;
+  $("#om-board").innerHTML = rows.length ? `<div class="league"><table>
+    <tr><th>Coup d'envoi</th><th style="text-align:left">Match</th><th>1</th><th>X</th><th>2</th><th>Réf.</th></tr>
+    ${rows.map((m) => `<tr><td class="when">${countdown(m.time)}</td>
+      <td class="match"><a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.home)} – ${esc(m.away)}</a>
+        <div class="league-tag">${esc(m.league)}</div></td>
+      ${["1", "X", "2"].map((k) => omCell(m.out[k], p)).join("")}
+      <td class="muted" title="${esc(m.books.join(", "))}">${m.n}</td></tr>`).join("")}
+  </table></div>` : `<p class="muted">Aucun signal pour l'instant (value ≥ ${p.om_value_pct} % ou écart de drop ≥ ${p.om_gap_pct} %). Coche « tous les matchs analysés » pour tout voir.</p>`;
+  const al = om.alerts.filter((a) => a.ts > nowS() - 86400);
+  $("#om-acount").textContent = al.length;
+  $("#om-alerts").innerHTML = al.slice(0, 30).map((a) => `<li class="${a.kind}">
+    <a class="atitle ${a.kind === "value" ? "pos" : "neg"}" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>
+    <div style="white-space:pre-line">${esc(a.text)}</div>
+    <div class="muted" style="font-size:11px">${dayhm(a.ts)} · coup d'envoi ${dayhm(a.start)}${a.kind === "value" ? (a.sent ? " · 📱 envoyée" : "") : " · info (pas de notification)"}</div></li>`).join("")
+    || `<li class="muted">Aucune alerte sur 24 h.</li>`;
+}
+$("#om-all").addEventListener("change", renderOM);
+loadOM();
+setInterval(loadOM, 60000);
+
+setInterval(() => { if (state) renderBoard(); renderOM(); }, 30000);  // comptes à rebours
 if (STATIC) {
   load();
   setInterval(load, 60000);  // la page JSON change environ toutes les 15 min

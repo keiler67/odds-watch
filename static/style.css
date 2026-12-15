@@ -103,3 +103,14 @@ tr.mainline td { background: var(--best); }
 .filters { font-size: 12px; display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .leagues label { font-size: 13px; }
 #board .card { overflow-x: auto; }
+
+/* Oddsmath */
+#om { margin-bottom: 22px; }
+#om .filters { margin-bottom: 8px; font-size: 13px; }
+.om-drop { display: block; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.om-drop.gap { color: var(--accent); font-weight: 600; }
+.om-h3 { font-size: 13px; margin: 10px 0 6px; }
+.om-alerts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.om-alerts li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.om-alerts a.atitle { font-weight: 600; text-decoration: none; }
+#om td.match a { color: inherit; }
