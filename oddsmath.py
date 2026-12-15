@@ -36,7 +36,9 @@ LABEL = {"1": "Domicile", "X": "Nul", "2": "Extérieur"}
 DEFAULTS = {
     "om_hours_ahead": 6,      # matchs dont le coup d'envoi est dans les N h
     "om_min_drop_pct": 3,     # candidats : au moins une issue a bougé de ce % dans une liste de drops
-    "om_value_pct": 5,        # alerte value : cote 1xBet au-dessus de la cote juste des autres de ce %
+    "om_value_pct": 5,        # alerte value : cote 1xBet au-dessus de la cote juste des autres de ce %…
+    "om_high_odds": 5,        # …mais au-dessus de cette cote 1xBet,
+    "om_value_pct_high": 25,  # il faut au moins ce % (5 % sur une cote de 10 ne veut pas dire grand-chose)
     "om_gap_pct": 8,          # écart de drop 1xBet vs autres signalé à partir de ce %
     "om_min_books": 3,        # nombre minimal de bookmakers de référence (doublons de cotes fusionnés)
     "om_max_odds": 10,        # pas d'alerte au-dessus de cette cote
@@ -145,6 +147,11 @@ def analyse(ev, cfg):
     return row
 
 
+def value_min(odds, c):
+    """Edge minimal pour une alerte value, selon la cote 1xBet."""
+    return c["om_value_pct_high"] if odds > c["om_high_odds"] else c["om_value_pct"]
+
+
 def fmt_left(sec):
     h, m = divmod(int(max(sec, 0)) // 60, 60)
     return f"{h} h {m:02d}" if h else f"{m} min"
@@ -233,7 +240,7 @@ def run(cfg, state_dir, out_dir, debug=False):
             if o["x_now"] > c["om_max_odds"]:
                 continue
             kind = None
-            if o["edge"] >= c["om_value_pct"]:
+            if o["edge"] >= value_min(o["x_now"], c):
                 kind = "value"
             elif o["gap"] <= -c["om_gap_pct"] and abs(o["ref_drop"]) < c["om_gap_pct"] / 2:
                 kind = "move"  # 1xBet a chuté seul : info, pas de notification

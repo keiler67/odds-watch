@@ -407,7 +407,7 @@ async function loadOM() {
 }
 const pct = (v) => v == null ? "—" : `${v > 0 ? "+" : ""}${Number(v).toFixed(1)} %`;
 function omSignal(o, p) {
-  if (o.edge >= p.om_value_pct) return "val";
+  if (o.edge >= (o.x_now > (p.om_high_odds ?? 1e9) ? p.om_value_pct_high : p.om_value_pct)) return "val";
   if (Math.abs(o.gap) >= p.om_gap_pct) return "gap";
   return "";
 }
@@ -434,7 +434,7 @@ function renderOM() {
         <div class="league-tag">${esc(m.league)}</div></td>
       ${["1", "X", "2"].map((k) => omCell(m.out[k], p)).join("")}
       <td class="muted" title="${esc(m.books.join(", "))}">${m.n}</td></tr>`).join("")}
-  </table></div>` : `<p class="muted">Aucun signal pour l'instant (value ≥ ${p.om_value_pct} % ou écart de drop ≥ ${p.om_gap_pct} %). Coche « tous les matchs analysés » pour tout voir.</p>`;
+  </table></div>` : `<p class="muted">Aucun signal pour l'instant (value ≥ ${p.om_value_pct} %, ≥ ${p.om_value_pct_high ?? p.om_value_pct} % au-dessus d'une cote de ${p.om_high_odds ?? "—"}, ou écart de drop ≥ ${p.om_gap_pct} %). Coche « tous les matchs analysés » pour tout voir.</p>`;
   const al = om.alerts.filter((a) => a.ts > nowS() - 86400);
   $("#om-acount").textContent = al.length;
   $("#om-alerts").innerHTML = al.slice(0, 30).map((a) => `<li class="${a.kind}">

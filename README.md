@@ -81,7 +81,7 @@ L'ancienne version (The Odds API) est conservée dans `legacy/`.
 2. pour chacun, cotes actuelles et historique de tous les bookmakers (1 appel par match, 60 au plus par passage) ;
 3. par issue 1X2 : drop 1xBet depuis l'ouverture vs drop médian des autres (famille 1xBet exclue, clones fusionnés), et cote 1xBet vs cote juste du consensus des autres (edge).
 
-Alertes : **value** (edge ≥ 5 %, au moins 3 bookmakers de référence, cote ≤ 10) → notification ntfy ; **1xBet chute seul** → affichée sur la page seulement. Pinnacle n'est pas disponible gratuitement chez Oddsmath : la référence est le consensus des autres. Réglages `om_*` dans `config.json` (voir `DEFAULTS` dans `oddsmath.py`). En hébergé, l'étape tourne après OddsPapi à chaque passage ; l'état (alertes déjà envoyées) est dans `state/oddsmath.json`. Usage discret d'un site dont les conditions interdisent la collecte automatisée : peut casser ou être bloqué sans préavis.
+Alertes : **value** (edge ≥ 5 %, ou ≥ 25 % si la cote 1xBet dépasse 5 ; au moins 3 bookmakers de référence ; cote ≤ 10) → notification ntfy ; **1xBet chute seul** → affichée sur la page seulement. Pinnacle n'est pas disponible gratuitement chez Oddsmath : la référence est le consensus des autres. Réglages `om_*` dans `config.json` (voir `DEFAULTS` dans `oddsmath.py`). En hébergé, l'étape tourne après OddsPapi à chaque passage ; l'état (alertes déjà envoyées) est dans `state/oddsmath.json`. Usage discret d'un site dont les conditions interdisent la collecte automatisée : peut casser ou être bloqué sans préavis.
 
 ## Version hébergée (GitHub Pages)
 
