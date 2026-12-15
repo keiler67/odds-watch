@@ -87,9 +87,9 @@ Alertes : **value** (edge ≥ 5 %, au moins 3 bookmakers de référence, cote �
 
 La même app tourne sans PC allumé : https://keiler67.github.io/odds-watch/
 
-- **GitHub Actions** (`.github/workflows/watch.yml`) fait un passage toutes les 15 min : `python3 server.py --once page/data --data state-repo/state`. Le calendrier, les relevés dus, les alertes et la régénération de la page reprennent la logique et le budget de la version locale. La base SQLite est gardée sur la branche `state`.
+- **GitHub Actions** : `.github/workflows/loop.yml` est un job qui fait un passage toutes les 15 min pendant ~5 h 45 puis se relance lui-même (le cron GitHub seul ne passait qu'une ou deux fois par jour ; un cron toutes les 3 h relance la chaîne si elle s'arrête). Chaque passage (`ci/pass.sh`) relit `main` (code et réglages), lance `server.py --once` (OddsPapi) puis `oddsmath.py`, garde la base sur la branche `state` et publie la page sur la branche `gh-pages` (source de GitHub Pages). `watch.yml` fait un passage à la demande pour les boutons de la page. Pour tout arrêter : Actions → loop → *Disable workflow*.
 - **Secrets du dépôt** : `ODDSPAPI_KEY` (clé OddsPapi) et `NTFY_TOPIC` (canal ntfy des alertes).
 - **Alertes sur le téléphone** : appli **ntfy**, abonnement au canal `NTFY_TOPIC`. Seules les alertes value et anomalie sont envoyées.
 - **Boutons de la page** (⟳, ⚡ Relever tout, ↻ Calendrier, Enregistrer les réglages) : ils passent par l'API GitHub avec un **jeton fine-grained** limité au dépôt odds-watch (droits *Contents* et *Actions* en lecture/écriture). Le jeton est demandé au premier clic et reste dans le navigateur. Les réglages sont écrits dans `config.json` sur `main`. Le résultat apparaît sur la page en 1 à 2 min.
-- GitHub ne lance pas toujours les tâches planifiées à l'heure : un relevé « H-20 » peut partir quelques minutes plus tard.
+- Un relevé « H-20 » part au passage de 15 min suivant (jusqu'à 15 min de décalage). La page met 1 à 2 min à se mettre à jour après un passage (build GitHub Pages).
 - **Ne pas faire tourner la version locale en même temps** : les deux consommeraient le même quota OddsPapi.

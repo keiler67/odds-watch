@@ -1,12 +1,8 @@
-# odds-watch hébergé : un passage toutes les 15 min (OddsPapi : calendrier, relevés dus ; Oddsmath :
-# drops 1xBet vs autres ; alertes ntfy),
-# puis publication de la page sur GitHub Pages. La base SQLite et les catalogues OddsPapi
-# sont conservés sur la branche « state » (un seul commit, réécrit à chaque passage).
+# Passage à la demande, déclenché par les boutons de la page (Relever tout, Calendrier, ⟳, réglages).
+# Les passages réguliers (toutes les 15 min) sont faits par loop.yml.
 name: watch
 
 on:
-  schedule:
-    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       action:
@@ -20,8 +16,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: watch
@@ -31,50 +25,14 @@ jobs:
   watch:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     env:
       REPO_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+      ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+      ACTION: ${{ inputs.action || 'auto' }}
+      FIXTURE: ${{ inputs.fixture || '' }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Récupère la base (branche state)
-        run: |
-          mkdir -p state-repo && cd state-repo && git init -q
-          if git fetch -q --depth=1 "$REPO_URL" state; then git checkout -q FETCH_HEAD; fi
-          mkdir -p state
-
       - name: Passage odds-watch
-        env:
-          ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
-          ACTION: ${{ inputs.action || 'auto' }}
-          FIXTURE: ${{ inputs.fixture || '' }}
-        run: |
-          mkdir -p page
-          cp static/* page/
-          python3 server.py --once page/data --data state-repo/state --action "$ACTION" --fixture "$FIXTURE"
-
-      - name: Passage Oddsmath (gratuit, drops 1xBet vs autres)
-        continue-on-error: true
-        env:
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
-        run: python3 oddsmath.py --out page/data --state state-repo/state
-
-      - name: Sauve la base (branche state)
-        run: |
-          cd state-repo
-          git checkout -q --orphan new
-          git add -A state
-          git -c user.name="odds-watch" -c user.email="odds-watch@users.noreply.github.com" \
-            commit -qm "état $(date -u +%FT%TZ)"
-          git push -qf "$REPO_URL" HEAD:refs/heads/state
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: page
-      - id: deploy
-        uses: actions/deploy-pages@v4
+        run: bash ci/pass.sh

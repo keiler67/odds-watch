@@ -1,0 +1,51 @@
+# Boucle odds-watch : un passage toutes les 15 min pendant ~5 h 45, puis le job se relance lui-même.
+# (Le cron GitHub seul ne passait qu'une ou deux fois par jour.) Le cron ci-dessous ne sert que de
+# garde-fou si la chaîne s'arrête : avec le groupe de concurrence, une seule boucle tourne à la fois.
+# Pour tout arrêter : Actions → loop → « Disable workflow ».
+name: loop
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */3 * * *"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: loop
+  cancel-in-progress: false
+
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    env:
+      REPO_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+      ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+      ACTION: auto
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Passages toutes les 15 min
+        run: |
+          end=$(( $(date +%s) + 345 * 60 ))
+          while :; do
+            # code et réglages (config.json modifié depuis la page) relus à chaque passage
+            git fetch -q origin main && git reset -q --hard origin/main
+            echo "::group::passage $(date -u +%H:%M)"
+            bash ci/pass.sh
+            echo "::endgroup::"
+            next=$(( ( $(date +%s) / 900 + 1 ) * 900 ))
+            [ "$next" -ge "$end" ] && break
+            sleep $(( next - $(date +%s) ))
+          done
+
+      - name: Relance la boucle
+        if: success() || failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run loop.yml -R "${{ github.repository }}" --ref main
