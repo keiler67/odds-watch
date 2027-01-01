@@ -24,6 +24,7 @@ jobs:
     env:
       REPO_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
       ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+      APIFOOTBALL_KEY: ${{ secrets.APIFOOTBALL_KEY }}
       NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
       SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
       ACTION: auto

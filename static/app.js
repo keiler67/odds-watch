@@ -444,6 +444,49 @@ function renderOM() {
     || `<li class="muted">Aucune alerte sur 24 h.</li>`;
 }
 $("#om-all").addEventListener("change", renderOM);
+
+// ---- En direct (API-Football) : data/live.json écrit par live.py
+let lv = null;
+async function loadLV() {
+  try {
+    const r = await fetch((STATIC ? "data/live.json" : "/data/live.json") + "?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    lv = await r.json();
+  } catch { return; }
+  $("#lv").hidden = false;
+  renderLV();
+}
+const ln = (l) => l == null ? "—" : String(l).replace(/\.0$/, "");
+function renderLV() {
+  if (!lv) return;
+  const p = lv.params, all = $("#lv-all").checked;
+  const rows = lv.matches.filter((m) => all || m.signal);
+  $("#lv-sub").textContent = `· relevé ${lv.lastCall ? dayhm(lv.lastCall) : "—"} (toutes les ~15 min, offre gratuite)` +
+    ` · ${lv.matches.length} match(s) en cours · ${lv.remaining ?? "?"} appels restants aujourd'hui` +
+    (lv.skipped ? ` · ${lv.skipped}` : "") + (lv.error ? ` · ⚠ ${lv.error}` : "");
+  $("#lv-board").innerHTML = rows.length ? `<div class="league"><table>
+    <tr><th>Min.</th><th>Score</th><th style="text-align:left">Match</th><th>Ligne</th><th>Over</th><th>Under</th><th>Relevé précédent</th></tr>
+    ${rows.map((m) => {
+      const s = m.signal, pv = m.prev;
+      const chg = pv && pv.over ? (m.over / pv.over - 1) * 100 : null;
+      return `<tr class="${s ? "lv-hit" : ""}"><td>${m.elapsed}'</td><td><b>${esc(m.score)}</b></td>
+        <td class="match">${esc(m.home ?? "?")} – ${esc(m.away ?? "?")}<div class="league-tag">${esc(m.league ?? "")}</div></td>
+        <td>${ln(m.line)}</td><td>${f2(m.over)}${m.susp ? ' <span class="muted">(susp.)</span>' : ""}
+          ${chg != null ? `<span class="edge ${chg <= -p.live_drop_pct ? "val" : chg < 0 ? "pos" : "neg"}">${pct(chg)}</span>` : ""}</td>
+        <td>${f2(m.under)}</td>
+        <td class="muted">${pv ? `${pv.elapsed}' · ${esc(pv.score)} · Over ${f2(pv.over)}` : "—"}</td></tr>`;
+    }).join("")}
+  </table></div>` : `<p class="muted">Aucun signal (Over en baisse de ${p.live_drop_pct} % ou plus à score constant, ou ligne qui monte sans but). Coche « tous les matchs en cours » pour tout voir.</p>`;
+  const al = lv.alerts.filter((a) => a.ts > nowS() - 86400);
+  $("#lv-acount").textContent = al.length;
+  $("#lv-alerts").innerHTML = al.slice(0, 30).map((a) => `<li><span class="atitle pos">${esc(a.title)}</span>
+    <div style="white-space:pre-line">${esc(a.text)}</div>
+    <div class="muted" style="font-size:11px">${dayhm(a.ts)}${a.sent ? " · 📱 envoyée" : ""}</div></li>`).join("")
+    || `<li class="muted">Aucune alerte sur 24 h.</li>`;
+}
+$("#lv-all").addEventListener("change", renderLV);
+loadLV();
+setInterval(loadLV, 60000);
 loadOM();
 setInterval(loadOM, 60000);
 

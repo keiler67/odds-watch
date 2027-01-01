@@ -83,6 +83,10 @@ L'ancienne version (The Odds API) est conservée dans `legacy/`.
 
 Alertes : **value** (edge ≥ 5 %, ou ≥ 25 % si la cote 1xBet dépasse 5 ; au moins 3 bookmakers de référence ; cote ≤ 10) → notification ntfy ; **1xBet chute seul** → affichée sur la page seulement. Pinnacle n'est pas disponible gratuitement chez Oddsmath : la référence est le consensus des autres. Réglages `om_*` dans `config.json` (voir `DEFAULTS` dans `oddsmath.py`). En hébergé, l'étape tourne après OddsPapi à chaque passage ; l'état (alertes déjà envoyées) est dans `state/oddsmath.json`. Usage discret d'un site dont les conditions interdisent la collecte automatisée : peut casser ou être bloqué sans préavis.
 
+## En direct : Over qui baisse à score constant (API-Football)
+
+`live.py` utilise l'offre gratuite d'API-Football (100 appels/jour, clé dans le trousseau `service api-football` ou secret `APIFOOTBALL_KEY`). À chaque passage de la boucle (toutes les 15 min) : un appel `/odds/live` (cotes en direct de tous les matchs en cours, minute, score), plus un appel `/fixtures?date=` par jour pour les noms. Alerte ntfy quand, entre deux relevés, le score n'a pas changé, la minute a avancé d'au moins 5 min (dès la 15e) et la cote Over de la même ligne a baissé d'au moins 8 % (cote ≤ 6), ou quand la ligne principale monte sans but. Garde-fous : 12 min minimum entre deux relevés et arrêt à 3 appels restants. Pas de volumes (API-Football ne donne que des cotes) ; un relevé toutes les 15 min repère les anomalies qui durent, pas les mouvements de quelques minutes (offre Pro : 7 500 appels/jour). Réglages `live_*` dans `config.json`.
+
 ## Version hébergée (GitHub Pages)
 
 La même app tourne sans PC allumé : https://keiler67.github.io/odds-watch/

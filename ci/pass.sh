@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Un passage complet (GitHub Actions) : récupère l'état, OddsPapi + Oddsmath, sauve l'état, publie la page.
 # Appelé par loop.yml (toutes les 15 min) et par watch.yml (boutons de la page).
-# Env : REPO_URL (avec jeton), ODDSPAPI_KEY, NTFY_TOPIC, SITE_URL, ACTION, FIXTURE.
+# Env : REPO_URL (avec jeton), ODDSPAPI_KEY, APIFOOTBALL_KEY, NTFY_TOPIC, SITE_URL, ACTION, FIXTURE.
 set -u
 rm -rf state-repo page
 mkdir -p state-repo page
@@ -13,6 +13,7 @@ cp static/* page/ && touch page/.nojekyll
 python3 server.py --once page/data --data state-repo/state --action "${ACTION:-auto}" --fixture "${FIXTURE:-}" \
   || echo "::warning::passage OddsPapi en erreur"
 python3 oddsmath.py --out page/data --state state-repo/state || echo "::warning::passage Oddsmath en erreur"
+python3 live.py --out page/data --state state-repo/state || echo "::warning::passage en direct (API-Football) en erreur"
 
 # état : un seul commit réécrit ; si un autre passage l'a modifié entre-temps, on ne l'écrase pas
 (
